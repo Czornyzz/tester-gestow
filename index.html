@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tester gestów dłoni</title>
+<meta name="claude:search" content="Strona po polsku do testowania rozpoznawania gestów dłoni przednią kamerą tabletu. Rysuje szkielet dłoni na obrazie z kamery, a obok symulowany odtwarzacz lub pokaz slajdów reaguje na szczyptę, machnięcie i pięść. Pokazuje odczyty na żywo, listę zaliczonych gestów i suwaki czułości. Ma też pokaz bez kamery.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#eef1f5);--mut:light-dark(#525a66,#a9b2bf);--line:light-dark(#d5dae1,#333b47);--blue:light-dark(#0b4f8a,#7fbdf2);--red:light-dark(#c1121f,#ff7a7f);--field:light-dark(#e8f0f7,#18212c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:18px;margin:0}h2{font-size:17px;margin:0 0 8px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.main{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1217)}
+[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+claude-header{display:flex;align-items:center;gap:12px;padding:6px 16px}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+section{padding:14px 18px;border-top:1px solid var(--line)}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<claude-header><h1>Tester gestów dłoni</h1></claude-header>
+<main><div>
+<style>
+#scena{position:relative;height:min(66vh,620px);min-height:340px;background:#0b1119;color:#fff;overflow:hidden}
+@media(max-width:800px){#scena{height:46vh}}
+#scena canvas{position:absolute;inset:0;width:100%;height:100%}
+#stan,#hz{position:absolute;top:12px;padding:6px 12px;border-radius:6px;background:#0b1119d9;font-weight:600}
+#stan{left:12px}#hz{right:12px;font-weight:400;font-variant-numeric:tabular-nums}
+#stan.on{background:#c1121f}
+#blysk{position:absolute;left:0;right:0;bottom:18px;text-align:center;font:800 clamp(28px,5vw,48px)/1.05 "Libre Franklin",sans-serif;text-shadow:0 2px 14px #000;opacity:0}
+#blysk.go{animation:bl 1.3s}@keyframes bl{0%{opacity:0;transform:translateY(14px)}12%,65%{opacity:1;transform:none}100%{opacity:0}}
+#start{position:absolute;inset:0;display:grid;place-content:center;gap:14px;padding:24px;text-align:center;background:#0b1119}
+#start p{margin:0;max-width:52ch}#start div{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#start button{background:transparent;color:#fff;border-color:#8b97a8}#start .main{background:#fff;color:#0b1119;border-color:#fff}
+#kom{color:#ffb3b6}
+</style>
+<div id="scena"><video id="wideo" playsinline muted hidden></video><canvas id="plotno"></canvas>
+ <div id="stan" role="status">Nieaktywny</div><div id="hz" hidden></div><div id="blysk" aria-live="polite"></div>
+ <div id="start"><p>Obraz z kamery jest analizowany na tym urządzeniu i nigdzie nie jest wysyłany.</p>
+ <div><button class="main" id="kamera">Włącz kamerę</button><button id="pokaz">Pokaz bez kamery</button></div><p id="kom" role="alert"></p></div>
+</div>
+<style>
+#odczyty{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+#odczyty dt{color:var(--mut);font-size:14px}#odczyty dd{margin:0;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+#suw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}#suw label{font-size:14px;display:block}#suw input{width:100%;height:44px;accent-color:var(--blue);margin:0}
+#suw output{font-weight:600}.rzad{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;align-items:center}
+@media(max-width:560px){#odczyty{grid-template-columns:repeat(2,minmax(0,1fr))}#suw{grid-template-columns:minmax(0,1fr);gap:4px}}
+</style>
+<section><h2>Co widzi program</h2><dl id="odczyty">
+ <div><dt>Poza dłoni</dt><dd id="oP">brak dłoni</dd></div><div><dt>Kciuk–wskazujący</dt><dd id="oS">–</dd></div>
+ <div><dt>Palce wyprostowane</dt><dd id="oW">–</dd></div><div><dt>Ruch w bok</dt><dd id="oR">–</dd></div></dl></section>
+<section><h2>Czułość</h2><div id="suw"></div>
+ <div class="rzad"><button id="domysl">Przywróć domyślne</button><button id="kopiuj">Kopiuj wyniki</button><span id="kopstan" role="status"></span></div></section>
+</div><div>
+<style>
+#urz{background:var(--field);border-top:0;display:grid;gap:12px}
+.tryby{display:flex;gap:8px}.tryby button{flex:1}
+#ekran{height:210px;display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:18px;align-items:center}
+#plyta{width:150px;height:150px;border-radius:50%;margin:auto;background:radial-gradient(circle,var(--bg) 0 5px,var(--red) 6px 32px,#0000 33px),repeating-radial-gradient(circle,#1b1f27 0 3px,#2d333e 4px 5px);animation:obr 2.4s linear infinite paused;position:relative}
+#plyta::after{content:"";position:absolute;left:50%;top:8px;width:4px;height:26px;margin-left:-2px;border-radius:2px;background:#fff9}
+#plyta.gra{animation-play-state:running}@keyframes obr{to{transform:rotate(1turn)}}
+#slajd{height:170px;background:#fff;color:#10131a;border:1px solid var(--line);display:grid;place-content:center;text-align:center;padding:12px;transition:background .15s}
+#slajd b{font-size:44px;line-height:1.05}#slajd.czarny{background:#000;color:#000}
+#glos{height:190px;border:1px solid var(--line);background:var(--bg);position:relative;border-radius:6px;overflow:hidden}
+#glos i{position:absolute;inset:auto 0 0;background:var(--blue);transition:height .12s}
+#opis{display:flex;justify-content:space-between;gap:10px}#opis b{font-size:19px}
+#lista{list-style:none;margin:0;padding:0}#lista li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid var(--line)}
+#lista li:last-child{border:0}#lista small{color:var(--mut);font-size:14px;grid-column:1}#lista span{grid-row:1/3;grid-column:2;align-self:center;font-weight:800;font-size:20px;color:var(--mut);font-variant-numeric:tabular-nums}
+#lista .ok span{color:var(--red)}
+</style>
+<section id="urz"><div class="tryby"><button data-t="muzyka" aria-pressed="true">Odtwarzacz</button><button data-t="slajdy" aria-pressed="false">Slajdy</button></div>
+ <div id="ekran"><div><div id="plyta"></div><div id="slajd" hidden><span>Slajd</span><b id="nr">1</b></div></div><div id="glos"><i></i></div></div>
+ <div id="opis"><b id="tyt"></b><span id="gl"></span></div><small>Urządzenie symulowane, przykładowe utwory.</small></section>
+<section><h2>Sprawdź gesty</h2><ul id="lista"></ul></section>
+</div></main>
+<script>
+{
+const DOM={szczyptaWl:.28,machniecie:.22,aktywacja:1000};
+const P={...DOM,utrata:2500,krokGlosnosci:.03,oknoMachniecia:350,przerwa:1200,piesc:600};
+try{const z=JSON.parse(localStorage.getItem('gesty-progi')||'{}');for(const k in DOM)if(typeof z[k]==='number')P[k]=z[k]}catch{}
+// h: 21 punktów {x,y} w odbiciu lustrzanym, w jednostkach wysokości kadru
+class Gesty{
+  constructor(){this.aktywny=false;this.postep=0;this.ost=-1e9;this.blok=-1e9;this.reset()}
+  reset(){this.poza='';this.od=0;this.slad=[];this.szczypta=false;this.zrobiona=false;this.ruch=0}
+  update(h,t,szer){
+    const ev=[];
+    if(!h){this.postep=0;if(t-this.ost>300)this.reset();
+      if(this.aktywny&&t-this.ost>P.utrata){this.aktywny=false;ev.push(['wylacz'])}return ev}
+    this.ost=t;
+    const d=(a,b)=>Math.hypot(h[a].x-h[b].x,h[a].y-h[b].y),r=d(0,9)||1e-6;
+    const wypr=this.wypr=[[8,6],[12,10],[16,14],[20,18]].filter(([c,s])=>d(c,0)>d(s,0)*1.12).length;
+    const sz=this.sz=d(4,8)/r,zw=wypr===0&&d(8,0)/r<1.15;
+    this.szczypta=!zw&&sz<P.szczyptaWl*(this.szczypta?1.5:1);
+    const poza=this.szczypta?'szczypta':zw?'piesc':wypr===4&&sz>.3?'otwarta':'inna';
+    const x=(h[0].x+h[9].x)/2,y=this.szczypta?(h[4].y+h[8].y)/2:(h[0].y+h[9].y)/2;
+    if(poza!==this.poza){this.poza=poza;this.od=t;this.slad=[];this.zrobiona=false;this.y0=this.s=y}
+    const o=this.slad.at(-1);if(o&&Math.hypot(x-o.x,y-o.y)>.3)this.slad=[];
+    this.slad.push({x,y,t});while(t-this.slad[0].t>P.oknoMachniecia)this.slad.shift();
+    const a=this.slad[0],dx=x-a.x,dy=y-a.y;this.ruch=dx/szer;
+    if(!this.aktywny){
+      if(poza==='otwarta'){if(Math.hypot(dx,dy)>.08)this.od=t;this.postep=Math.min(1,(t-this.od)/P.aktywacja);
+        if(this.postep>=1){this.aktywny=true;this.postep=0;this.slad=[];ev.push(['wlacz'])}}else this.postep=0;
+      return ev}
+    if(poza==='szczypta'){this.s+=(y-this.s)*.5;const n=Math.trunc((this.y0-this.s)/P.krokGlosnosci);
+      if(n){this.y0-=n*P.krokGlosnosci;ev.push([n>0?'glosniej':'ciszej',Math.min(10,Math.abs(n))])}}
+    else if(poza==='piesc'){if(!this.zrobiona&&t-this.od>=P.piesc){this.zrobiona=true;ev.push(['piesc'])}}
+    else if(poza==='otwarta'&&t-this.blok>P.przerwa&&Math.abs(this.ruch)>P.machniecie&&Math.abs(dx)>2*Math.abs(dy)){
+      this.blok=t;this.slad=[];ev.push([dx<0?'nast':'poprz'])}
+    return ev}
+}
+const $=i=>document.getElementById(i),V=$('wideo'),C=$('plotno'),G=C.getContext('2d');
+let g=new Gesty(),tryb='muzyka',det=null,bieg=0,hz=0,ms=0;
+const POZY={otwarta:'otwarta',szczypta:'szczypta',piesc:'pięść',inna:'inna','':'brak dłoni'};
+const LISTA=[['wlacz','Aktywacja','Otwarta dłoń nieruchomo'],['glosniej','Głośniej','Złącz kciuk ze wskazującym i unieś dłoń'],['ciszej','Ciszej','Złącz kciuk ze wskazującym i opuść dłoń'],
+ ['nast','Następny','Machnij otwartą dłonią w lewo'],['poprz','Poprzedni','Machnij otwartą dłonią w prawo'],['piesc','Play/pauza, czarny ekran','Zaciśnij pięść na 0,6 s'],['wylacz','Wyłączenie','Zabierz dłoń z kadru na 2,5 s']];
+const ile=Object.fromEntries(LISTA.map(l=>[l[0],0]));
+$('lista').innerHTML=LISTA.map(([k,n,o])=>`<li id="g-${k}"><b>${n}</b><small>${o}</small><span>0</span></li>`).join('');
+
+// symulowane urządzenie
+const UTW=['Poranny apel','Mgła nad Odrą','Nocny pociąg','Cichy sztorm'],u={i:0,gra:false,gl:40,nr:1,czarny:false};
+function ekran(){const m=tryb==='muzyka';$('plyta').hidden=!m;$('slajd').hidden=m;$('plyta').className=u.gra?'gra':'';
+ $('slajd').className=u.czarny?'czarny':'';$('nr').textContent=u.nr;$('glos').firstChild.style.height=u.gl+'%';
+ $('gl').textContent='Głośność '+u.gl+'%';$('tyt').textContent=m?UTW[u.i]+(u.gra?'':' (pauza)'):u.czarny?'Czarny ekran':'Slajd '+u.nr+' z 12'}
+function zdarzenie(e,n=1){
+  const m=tryb==='muzyka';let s='';
+  if(e==='wlacz')s='Sterowanie aktywne';if(e==='wylacz')s='Sterowanie wyłączone';
+  if(e==='glosniej'||e==='ciszej'){u.gl=Math.max(0,Math.min(100,u.gl+(e==='glosniej'?2:-2)*n));s='Głośność '+u.gl+'%'}
+  if(e==='nast'||e==='poprz'){const k=e==='nast'?1:-1;if(m)u.i=(u.i+k+UTW.length)%UTW.length;else{u.nr=Math.max(1,Math.min(12,u.nr+k));u.czarny=false}s=k>0?'Następny':'Poprzedni'}
+  if(e==='piesc'){if(m){u.gra=!u.gra;s=u.gra?'Play':'Pauza'}else{u.czarny=!u.czarny;s=u.czarny?'Czarny ekran':'Slajd'}}
+  ile[e]++;const li=$('g-'+e);li.className='ok';li.lastChild.textContent=ile[e];
+  const b=$('blysk');b.textContent=s;b.className='';void b.offsetWidth;b.className='go';ekran()}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tryb=b.dataset.t;document.querySelectorAll('[data-t]').forEach(q=>q.setAttribute('aria-pressed',q===b));ekran()});
+ekran();
+
+// suwaki
+const l2=x=>x.toFixed(2).replace('.',',');
+const SUW=[['szczyptaWl','Próg szczypty',.15,.5,.01,l2],['machniecie','Długość machnięcia',.1,.45,.01,x=>Math.round(x*100)+'% kadru'],['aktywacja','Czas aktywacji',300,2000,100,x=>(x/1000).toFixed(1).replace('.',',')+' s']];
+$('suw').innerHTML=SUW.map(([k,n,a,b,s])=>`<label for="s-${k}">${n}: <output id="o-${k}"></output><input type="range" id="s-${k}" min="${a}" max="${b}" step="${s}"></label>`).join('');
+function suwaki(){for(const[k,,,,,f]of SUW){$('s-'+k).value=P[k];$('o-'+k).textContent=f(P[k])}}
+const zapisz=()=>{try{localStorage.setItem('gesty-progi',JSON.stringify(Object.fromEntries(SUW.map(([k])=>[k,P[k]]))))}catch{}};
+for(const[k]of SUW)$('s-'+k).oninput=e=>{P[k]=+e.target.value;suwaki();zapisz()};
+$('domysl').onclick=()=>{Object.assign(P,DOM);suwaki();zapisz()};suwaki();
+$('kopiuj').onclick=async()=>{const t='Test gestów\n'+LISTA.map(([k,n])=>n+': '+ile[k]).join('\n')+'\nProgi: '+SUW.map(([k,n,,,,f])=>n+' '+f(P[k])).join(', ')+`\nWydajność: ${Math.round(hz)} kl./s, ${Math.round(ms)} ms`;
+ try{await navigator.clipboard.writeText(t);$('kopstan').textContent='Skopiowano'}catch{$('kopstan').textContent='Kopiowanie niedostępne'}};
+
+// rysowanie
+const LINIE=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function rysuj(p,vw,vh,obraz){
+  const w=C.width=C.clientWidth,h=C.height=C.clientHeight,k=Math.max(w/vw,h/vh),ox=(w-vw*k)/2,oy=(h-vh*k)/2;
+  if(obraz){G.save();G.translate(w,0);G.scale(-1,1);G.drawImage(V,ox,oy,vw*k,vh*k);G.restore()}
+  if(!p)return;const X=q=>ox+q.x*vh*k,Y=q=>oy+q.y*vh*k;
+  G.lineCap='round';G.lineWidth=5;G.strokeStyle=g.aktywny?'#ff4d55':'#9fd0f7';G.beginPath();
+  for(const[a,b]of LINIE){G.moveTo(X(p[a]),Y(p[a]));G.lineTo(X(p[b]),Y(p[b]))}G.stroke();
+  G.fillStyle='#fff';for(const q of p){G.beginPath();G.arc(X(q),Y(q),5,0,7);G.fill()}
+  G.strokeStyle='#fff';
+  if(g.postep>0){G.lineWidth=10;G.beginPath();G.arc(X(p[9]),Y(p[9]),70,-Math.PI/2,-Math.PI/2+g.postep*2*Math.PI);G.stroke()}
+  if(g.poza==='szczypta'){G.lineWidth=5;G.beginPath();G.arc(X(p[8]),Y(p[8]),28,0,7);G.stroke()}
+}
+function krok(p,t,szer){
+  for(const[e,n]of g.update(p,t,szer))zdarzenie(e,n);
+  $('stan').textContent=g.aktywny?'Aktywny':g.postep>0?'Trzymaj dłoń nieruchomo':'Pokaż otwartą dłoń';$('stan').className=g.aktywny?'on':'';
+  $('oP').textContent=p?POZY[g.poza]:'brak dłoni';$('oS').textContent=p?l2(g.sz):'–';$('oW').textContent=p?g.wypr+' z 4':'–';$('oR').textContent=p?Math.round(Math.abs(g.ruch)*100)+'%':'–'}
+
+// kamera i model
+async function model(){
+  const kom=$('kom'),B='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/';
+  let r=location.protocol==='file:'?null:await fetch('hand.task').catch(()=>null);
+  const lokalnie=!!r?.ok; // pliki obok strony; w przeciwnym razie z sieci
+  if(!lokalnie)r=await fetch('https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task');
+  if(!r.ok)throw Error('model '+r.status);
+  const cz=[];let n=0;for(const rd=r.body.getReader();;){const{done,value}=await rd.read();if(done)break;cz.push(value);n+=value.length;kom.textContent='Pobieranie modelu: '+(n/1e6).toFixed(1).replace('.',',')+' MB z 7,8 MB'}
+  const buf=new Uint8Array(await new Blob(cz).arrayBuffer());
+  kom.textContent='Uruchamianie rozpoznawania (ok. 14 MB)…';
+  const adr=f=>lokalnie?new URL(f,location.href).href:B+f;
+  const{HandLandmarker}=await import(adr(lokalnie?'vision.js':'vision_bundle.mjs')),w=lokalnie?'':'wasm/';
+  const fs={wasmLoaderPath:adr(w+'vision_wasm_internal.js'),wasmBinaryPath:adr(w+'vision_wasm_internal.wasm')};
+  const op=delegate=>({baseOptions:{modelAssetBuffer:buf.slice(),delegate},runningMode:'VIDEO',numHands:1});
+  try{return await HandLandmarker.createFromOptions(fs,op('GPU'))}catch(e){console.warn(e);return HandLandmarker.createFromOptions(fs,op('CPU'))}
+}
+$('kamera').onclick=async()=>{
+  const kom=$('kom'),pr=[$('kamera'),$('pokaz')];pr.forEach(b=>b.disabled=true);kom.textContent='';
+  try{
+    if(!isSecureContext||!navigator.mediaDevices)throw{name:'adres'};
+    if(!V.srcObject){V.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});await V.play()}
+  }catch(e){
+    kom.textContent=e.name==='adres'?'Kamera działa tylko pod adresem https://. Plik otwarty z pamięci urządzenia nie dostanie dostępu.':e.name==='NotFoundError'?'Nie znaleziono kamery.':e.name==='NotReadableError'?'Kamera jest zajęta przez inną aplikację.':'Kamera niedostępna. Otwórz tę stronę w Chrome, zezwól na kamerę i dotknij przycisku ponownie.';
+    pr.forEach(b=>b.disabled=false);return}
+  try{det=det||await model()}
+  catch(e){console.error(e);kom.textContent='Nie udało się uruchomić rozpoznawania: '+(e.message||e.name||'błąd pobierania');
+    V.srcObject.getTracks().forEach(t=>t.stop());V.srcObject=null;pr.forEach(b=>b.disabled=false);return}
+  $('start').hidden=true;$('start').style.display='none';$('hz').hidden=false;
+  navigator.wakeLock?.request('screen').catch(()=>{});
+  let ov=-1,ot=0;const nr=++bieg;
+  (function petla(){if(nr!==bieg)return;requestAnimationFrame(petla);
+    if(V.readyState<2||V.currentTime===ov)return;ov=V.currentTime;
+    const t=performance.now(),szer=V.videoWidth/V.videoHeight,l=det.detectForVideo(V,t).landmarks[0];
+    ms+=(performance.now()-t-ms)*.1;if(ot)hz+=(1000/(t-ot)-hz)*.1;ot=t;$('hz').textContent=Math.round(hz)+' kl./s, '+Math.round(ms)+' ms';
+    const p=l&&l.map(q=>({x:(1-q.x)*szer,y:q.y}));krok(p,t,szer);rysuj(p,V.videoWidth,V.videoHeight,true)})()
+};
+
+// pokaz ze sztuczną dłonią
+function dlon(poza,cx,cy){const h=[],r=.17,S=(i,x,y)=>h[i]={x:cx+x*r,y:cy+y*r},o=poza!=='piesc';
+  S(0,0,.5);S(1,.3,.3);S(2,.45,.1);S(3,.6,-.1);
+  [[5,.25],[9,0],[13,-.2],[17,-.4]].forEach(([b,x])=>{S(b,x,-.5);S(b+1,x*1.2,-.9);S(b+2,x*1.3,o?-1.15:-.6);S(b+3,x*1.4,o?-1.4:-.2)});
+  if(poza==='otwarta')S(4,.9,-.3);if(poza==='piesc')S(4,.15,-.3);
+  if(poza==='szczypta'){S(7,.45,-.95);S(8,.55,-.8);S(4,.6,-.75)}return h}
+const KADRY=[['otwarta',1500,.66,.55,.66,.55],['szczypta',1600,.66,.65,.66,.35],['szczypta',1200,.66,.35,.66,.55],['otwarta',900,.66,.55,.95,.55],['otwarta',280,.95,.55,.4,.55],['otwarta',1500,.4,.55,.4,.55],['otwarta',280,.4,.55,.95,.55],['otwarta',900,.95,.55,.66,.55],['piesc',1300,.66,.55,.66,.55],[null,3200]];
+$('pokaz').onclick=()=>{
+  $('start').style.display='none';g=new Gesty();const nr=++bieg,t0=performance.now();
+  (function petla(){if(nr!==bieg)return;let t=performance.now(),d=t-t0,i=0;
+    while(KADRY[i]&&d>KADRY[i][1])d-=KADRY[i++][1];
+    if(!KADRY[i]){bieg++;g=new Gesty();$('start').style.display='';$('kom').textContent='';krok(null,t,1.33);return}
+    const[z,c,a,b,a2,b2]=KADRY[i],k=d/c,p=z&&dlon(z,a+(a2-a)*k,b+(b2-b)*k);
+    krok(p,t,1.333);rysuj(p,640,480,false);requestAnimationFrame(petla)})()
+};
+}
+</script></body></html>
